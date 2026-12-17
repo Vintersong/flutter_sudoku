@@ -31,5 +31,18 @@ void main() {
       expect(solved, true);
       expect(SudokuEngine.isComplete(grid), true);
     });
+
+    test('generated puzzles have one solution that matches the answer', () {
+      for (final difficulty in [0.3, 0.7]) {
+        final result = SudokuEngine.generate(difficulty: difficulty);
+        expect(SudokuEngine.countSolutions(result.puzzle), 1);
+        for (int r = 0; r < 9; r++) {
+          for (int c = 0; c < 9; c++) {
+            final clue = result.puzzle[r][c];
+            if (clue != 0) expect(clue, result.solution[r][c]);
+          }
+        }
+      }
+    });
   });
 }

@@ -4,18 +4,23 @@ class SudokuEngine {
   static const int size = 9;
   static const int boxSize = 3;
 
-  /// Generates a new Sudoku puzzle with a given [difficulty].
+  /// Generates a puzzle with exactly one solution, plus that solution.
   /// [difficulty] ranges from 0 (easy) to 1 (hard).
-  static List<List<int>> generatePuzzle({double difficulty = 0.5}) {
-    List<List<int>> grid = List.generate(size, (_) => List.filled(size, 0));
-    _fillGrid(grid);
+  static SudokuPuzzle generate({double difficulty = 0.5}) {
+    final solution = List.generate(size, (_) => List.filled(size, 0));
+    _fillGrid(solution);
 
-    // Remove numbers based on difficulty
-    int cellsToRemove = (size * size * (0.4 + difficulty * 0.4)).toInt();
-    _removeNumbers(grid, cellsToRemove);
+    final puzzle = [for (final row in solution) List<int>.from(row)];
+    final cellsToRemove =
+        (size * size * (0.4 + difficulty * 0.4)).toInt();
+    _removeNumbers(puzzle, cellsToRemove);
 
-    return grid;
+    return SudokuPuzzle(puzzle, solution);
   }
+
+  /// Returns only the puzzle grid of [generate].
+  static List<List<int>> generatePuzzle({double difficulty = 0.5}) =>
+      generate(difficulty: difficulty).puzzle;
 
   static bool _fillGrid(List<List<int>> grid) {
     for (int row = 0; row < size; row++) {
@@ -36,17 +41,57 @@ class SudokuEngine {
     return true;
   }
 
+  /// Removes up to [count] clues, keeping each removal only if the puzzle
+  /// still has a single solution. May remove fewer than [count].
   static void _removeNumbers(List<List<int>> grid, int count) {
-    Random random = Random();
+    final cells = List.generate(size * size, (i) => i)..shuffle(Random());
     int removed = 0;
-    while (removed < count) {
-      int row = random.nextInt(size);
-      int col = random.nextInt(size);
-      if (grid[row][col] != 0) {
-        grid[row][col] = 0;
+    for (final cell in cells) {
+      if (removed >= count) break;
+      final row = cell ~/ size;
+      final col = cell % size;
+      final value = grid[row][col];
+      grid[row][col] = 0;
+      if (countSolutions(grid) == 1) {
         removed++;
+      } else {
+        grid[row][col] = value;
       }
     }
+  }
+
+  /// Counts the solutions of [grid], stopping at [limit].
+  /// The givens must not conflict. [grid] is left unchanged.
+  static int countSolutions(List<List<int>> grid, {int limit = 2}) {
+    // Branch on the empty cell with the fewest candidates.
+    int bestRow = -1;
+    int bestCol = -1;
+    List<int> best = const [];
+    for (int row = 0; row < size; row++) {
+      for (int col = 0; col < size; col++) {
+        if (grid[row][col] != 0) continue;
+        final options = [
+          for (int n = 1; n <= size; n++)
+            if (isValid(grid, row, col, n)) n,
+        ];
+        if (options.isEmpty) return 0;
+        if (bestRow == -1 || options.length < best.length) {
+          bestRow = row;
+          bestCol = col;
+          best = options;
+        }
+      }
+    }
+    if (bestRow == -1) return 1;
+
+    int found = 0;
+    for (final n in best) {
+      grid[bestRow][bestCol] = n;
+      found += countSolutions(grid, limit: limit - found);
+      grid[bestRow][bestCol] = 0;
+      if (found >= limit) break;
+    }
+    return found;
   }
 
   static bool isValid(List<List<int>> grid, int row, int col, int num) {
@@ -82,4 +127,11 @@ class SudokuEngine {
     }
     return true;
   }
+}
+
+class SudokuPuzzle {
+  final List<List<int>> puzzle;
+  final List<List<int>> solution;
+
+  const SudokuPuzzle(this.puzzle, this.solution);
 }

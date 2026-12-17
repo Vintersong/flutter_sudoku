@@ -26,10 +26,9 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _startNewGame() {
-    _initialGrid = SudokuEngine.generatePuzzle(difficulty: widget.difficulty);
-    // Copy the grid to solve it for the solution
-    _solution = List.generate(9, (r) => List.from(_initialGrid[r]));
-    SudokuEngine.solve(_solution);
+    final generated = SudokuEngine.generate(difficulty: widget.difficulty);
+    _initialGrid = generated.puzzle;
+    _solution = generated.solution;
 
     _game = SudokuGame(initialGrid: _initialGrid, solution: _solution);
   }
